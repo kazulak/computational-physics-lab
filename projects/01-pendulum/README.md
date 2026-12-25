@@ -23,6 +23,7 @@ ys   = trajectory(step, y0, n=1000)
 
 - **Equations of motion.** $\dot y = J\,\nabla H(y)$, with the exact gradient from complex-step differentiation,
   $\partial_k H = \mathrm{Im}\,H(y + i\varepsilon e_k)/\varepsilon$ [1]. No forces are derived by hand.
+  The [playground](../../playground) does the same in Rust with dual numbers.
 - **Steps** are pure functions $y \mapsto y$, so the same `trajectory`, `lyapunov` and tests work for all three:
 
 | Step | Update $d = y_{n+1} - y_n$ | Preserves |

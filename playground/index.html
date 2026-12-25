@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physics playground</title>
+<style>
+  :root { --ink: #1f1f1f; --muted: #6b6b6b; --line: #e2e2e2; --blue: #2a78d6; --orange: #eb6834; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1060px; padding: 24px 16px 40px; color: var(--ink); background: #fff;
+         font: 16px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  p { margin: 0 0 12px; max-width: 70ch; }
+  nav { display: flex; flex-wrap: wrap; gap: 20px; margin: 16px 0; border-bottom: 1px solid var(--line); }
+  nav a { padding: 8px 0; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav a[aria-current] { color: var(--ink); border-color: var(--blue); }
+  section { display: none; }
+  section.on { display: block; }
+  .views { display: flex; flex-wrap: wrap; gap: 20px; }
+  figure { margin: 0; flex: 1 1 320px; max-width: 520px; }
+  figcaption { font-size: 14px; color: var(--muted); }
+  canvas { display: block; width: 100%; border: 1px solid var(--line); }
+  #lattice { touch-action: none; cursor: grab; }
+  #spins { image-rendering: pixelated; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin: 14px 0; }
+  .controls label { display: flex; gap: 8px; align-items: center; }
+  .controls output { min-width: 4ch; font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: 4px 12px; border: 1px solid #c8c8c8; border-radius: 4px; background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--blue); }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  input[type=range] { width: 150px; accent-color: var(--blue); }
+  table { border-collapse: collapse; margin: 14px 0; font-variant-numeric: tabular-nums; }
+  td, th { padding: 3px 24px 3px 0; text-align: left; font-weight: normal; }
+  th { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Physics playground</h1>
+<p>Three small simulations, computed live in Rust. The physics is an energy function; the motion is derived from it.</p>
+<nav>
+  <a href="#pendulum">Double pendulums</a>
+  <a href="#crystal">Electron in a crystal</a>
+  <a href="#ising">Ising magnet</a>
+</nav>
+<p id="error" role="alert"></p>
+
+<section id="pendulum">
+  <p>Thousands of double pendulums start almost identically. For a while they move as one, then they fan out:
+     tiny differences grow exponentially, at the rate λ. From the angles shown first, λ settles near 1.44 per second,
+     as in <a href="https://github.com/kazulak/computational-physics-lab/tree/main/projects/01-pendulum">study 01</a>.
+     Start them low and they stay together.</p>
+  <div class="views">
+    <figure><canvas id="fan" width="1000" height="1000"></canvas></figure>
+    <figure><canvas id="spread" width="1000" height="700"></canvas>
+      <figcaption>Width of the fan against time, on a logarithmic scale. A straight rise is exponential growth.</figcaption>
+      <table>
+        <tr><th>time</th><td id="p-time"></td></tr>
+        <tr><th>λ so far</th><td id="p-lambda"></td></tr>
+      </table></figure>
+  </div>
+  <div class="controls">
+    <label>upper angle <input id="p-q1" type="range" min="0.1" max="3.1" step="0.05" value="2"><output></output></label>
+    <label>lower angle <input id="p-q2" type="range" min="0.1" max="3.1" step="0.05" value="2.5"><output></output></label>
+    <label>pendulums <select id="p-n"><option>200</option><option selected>2000</option><option>5000</option></select></label>
+    <button id="p-restart">Start again</button>
+  </div>
+</section>
+
+<section id="crystal">
+  <p>Drag the two blue lattice vectors. The shaded cell on the left holds every point closer to the centre than to any other
+     atom (Wigner–Seitz cell). The same construction on the reciprocal lattice gives the Brillouin zone on the right.
+     A constant force pushes the electron across that zone; it leaves on one side and re-enters on the other. In real space
+     it therefore swings back and forth along the force instead of accelerating. In most directions it also drifts sideways.</p>
+  <div class="views">
+    <figure><canvas id="lattice" width="1000" height="1000"></canvas><figcaption>Real space: atoms, cell and the electron's path (it restarts when it leaves the picture)</figcaption></figure>
+    <figure><canvas id="zone" width="1000" height="1000"></canvas><figcaption>Momentum space: band energy (dark is high), Brillouin zone and momentum</figcaption></figure>
+  </div>
+  <div class="controls">
+    <span><button data-lattice="1,0,0,1">Square</button> <button data-lattice="1,0,0.5,0.8660254">Triangular</button>
+      <button data-lattice="1,0,0,1.5">Rectangular</button></span>
+    <label>force <input id="c-force" type="range" min="0.4" max="2" step="0.05" value="0.9"><output></output></label>
+    <label>direction <input id="c-angle" type="range" min="0" max="180" step="1" value="0"><output></output></label>
+  </div>
+  <table>
+    <tr><th>velocity</th><td id="c-velocity"></td></tr>
+    <tr><th>effective mass along the force</th><td id="c-mass"></td></tr>
+  </table>
+</section>
+
+<section id="ising">
+  <p>Each pixel is a spin that prefers to match its neighbours; temperature scrambles them. Below T<sub>c</sub> ≈ 2.269 one colour
+     wins. At T<sub>c</sub> there are patches of every size, and they change ever more slowly.</p>
+  <div class="views">
+    <figure><canvas id="spins" width="512" height="512"></canvas></figure>
+    <figure>
+      <div class="controls">
+        <label>temperature <input id="i-t" type="range" min="1.5" max="3.5" step="0.01" value="2.27"><output></output></label>
+        <button id="i-tc">Go to T<sub>c</sub></button> <button id="i-reset">Randomize</button>
+      </div>
+      <table>
+        <tr><th></th><th>simulation</th><th>exact (infinite lattice)</th></tr>
+        <tr><th>energy per spin</th><td id="i-e"></td><td id="i-exact"></td></tr>
+        <tr><th>|magnetization|</th><td id="i-m"></td><td id="i-m-exact"></td></tr>
+        <tr><th>sweeps</th><td id="i-sweeps"></td><td></td></tr>
+      </table>
+      <figcaption>After a change of temperature the simulation needs time to catch up. Below T<sub>c</sub> two large domains can survive for
+        a long time, and then the magnetization stays below its exact value.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const INK = "#1f1f1f", MUTED = "#6b6b6b", LINE = "#e2e2e2", BLUE = "#2a78d6", ORANGE = "#eb6834";
+
+/** Show a slider's value next to it, and call back on change. */
+function slider(id, format, changed = () => {}) {
+  const input = $(id), show = () => input.nextElementSibling.textContent = format(+input.value);
+  input.addEventListener("input", () => { show(); changed(); });
+  show();
+  return { get value() { return +input.value; }, set value(v) { input.value = v; show(); changed(); } };
+}
+
+/** Run as many steps as fit in `budget` ms, at most `most`; returns how many ran. */
+function within(budget, most, step) {
+  const end = performance.now() + budget;
+  let done = 0;
+  while (done < most && performance.now() < end) { step(); done++; }
+  return done;
+}
+
+function pendulums(wasm) {
+  const DT = 0.005, WIDTH = 1e-6, BANDS = 40, fan = $("fan").getContext("2d"), plot = $("spread").getContext("2d");
+  let system = 0, n, time, history;
+  const restart = () => {
+    if (system) wasm.pendulums_free(system);
+    n = +$("p-n").value; time = 0; history = [];
+    system = wasm.pendulums_new(n, q1.value, q2.value, WIDTH);
+  };
+  const q1 = slider("p-q1", v => v.toFixed(2), () => restart()), q2 = slider("p-q2", v => v.toFixed(2), () => restart());
+  $("p-n").onchange = $("p-restart").onclick = restart;
+  restart();
+
+  function drawFan() {
+    const p = new Float32Array(wasm.memory.buffer, wasm.pendulums_points(system), 4 * n);
+    fan.fillStyle = "#fff"; fan.fillRect(0, 0, 1000, 1000);
+    fan.lineWidth = n > 500 ? 1 : 1.5; fan.globalAlpha = Math.max(0.2, Math.min(0.7, 600 / n));
+    for (let b = 0; b < BANDS; b++) {  // colour runs from blue to orange across the initial angles
+      const f = b / (BANDS - 1), mix = (x, y) => Math.round(x + f * (y - x));
+      fan.strokeStyle = `rgb(${mix(42, 235)},${mix(120, 104)},${mix(214, 52)})`;
+      fan.beginPath();
+      for (let i = Math.floor(b * n / BANDS); i < Math.floor((b + 1) * n / BANDS); i++) {
+        fan.moveTo(500, 500);
+        fan.lineTo(500 + 235 * p[4 * i], 500 - 235 * p[4 * i + 1]);
+        fan.lineTo(500 + 235 * p[4 * i + 2], 500 - 235 * p[4 * i + 3]);
+      }
+      fan.stroke();
+    }
+    fan.globalAlpha = 1;
+  }
+
+  function drawSpread() {
+    const span = Math.max(20, time), x = t => 90 + 880 * t / span, y = s => 40 + 580 * (1 - Math.log10(s)) / 9;
+    plot.fillStyle = "#fff"; plot.fillRect(0, 0, 1000, 700);
+    plot.font = "26px system-ui"; plot.fillStyle = MUTED; plot.strokeStyle = LINE; plot.lineWidth = 2;
+    plot.textAlign = "right";
+    for (const [e, label] of [[0, "1"], [-2, "10⁻²"], [-4, "10⁻⁴"], [-6, "10⁻⁶"], [-8, "10⁻⁸"]]) {
+      plot.beginPath(); plot.moveTo(90, y(10 ** e)); plot.lineTo(970, y(10 ** e)); plot.stroke();
+      plot.fillText(label, 80, y(10 ** e) + 9);
+    }
+    plot.textAlign = "center";
+    for (let k = 0; k <= 4; k++) plot.fillText(`${Math.round(span * k / 4)} s`, x(span * k / 4) - (k === 4 ? 15 : 0), 665);
+    plot.strokeStyle = BLUE; plot.lineWidth = 4; plot.beginPath();
+    for (const [t, s] of history) plot.lineTo(x(t), y(Math.max(s, 1e-8)));
+    plot.stroke();
+  }
+
+  return () => {
+    time += DT * within(12, 4, () => wasm.pendulums_step(system, 1, DT));
+    history.push([time, wasm.pendulums_spread(system)]);
+    if (history.length > 2000) history = history.filter((_, i) => i % 2);
+    drawFan(); drawSpread();
+    $("p-time").textContent = `${time.toFixed(1)} s`;
+    $("p-lambda").textContent = time < 5 ? "measuring" : `${wasm.pendulums_lyapunov(system).toFixed(2)} per second`;
+  };
+}
+
+function crystal(wasm) {
+  const real = $("lattice").getContext("2d"), zone = $("zone").getContext("2d"), GRID = 160, DT = 0.005;
+  const system = wasm.crystal_new(), band = new OffscreenCanvas(GRID, GRID);
+  const out = n => Array.from(new Float64Array(wasm.memory.buffer, wasm.crystal_out(system), n));
+  const pairs = n => { const v = out(2 * n); return Array.from({ length: n }, (_, i) => [v[2 * i], v[2 * i + 1]]); };
+  const ZOOM = 150, toReal = ([x, y]) => [500 + ZOOM * x, 500 - ZOOM * y];
+  let a = [[1, 0], [0.5, 0.8660254]], cell, bz, b, scale, path, trace;
+
+  function reset() {
+    const angle = direction.value * Math.PI / 180;
+    wasm.crystal_set(system, ...a[0], ...a[1], force.value * Math.cos(angle), force.value * Math.sin(angle));
+    cell = pairs(wasm.crystal_cell(system, 0));
+    bz = pairs(wasm.crystal_cell(system, 1));
+    wasm.crystal_reciprocal(system); b = pairs(2);
+    path = [[0, 0]]; trace = [];
+    const range = 1.9 * Math.max(...bz.map(([x, y]) => Math.hypot(x, y)));
+    scale = 500 / range;
+    wasm.crystal_band(system, GRID, range);
+    const e = out(GRID * GRID), lo = Math.min(...e), hi = Math.max(...e), image = new ImageData(GRID, GRID);
+    e.forEach((v, i) => {  // one hue, light to dark
+      const f = (v - lo) / (hi - lo);
+      image.data.set([238 - 196 * f, 244 - 134 * f, 252 - 62 * f, 255], 4 * i);
+    });
+    band.getContext("2d").putImageData(image, 0, 0);
+  }
+  const force = slider("c-force", v => v.toFixed(2), () => reset()), direction = slider("c-angle", v => `${v}°`, () => reset());
+  reset();
+  for (const button of document.querySelectorAll("[data-lattice]")) button.onclick = () => {
+    const v = button.dataset.lattice.split(",").map(Number);
+    a = [v.slice(0, 2), v.slice(2)]; reset();
+  };
+
+  let held = -1;
+  const canvas = $("lattice"), pointer = event => {
+    const box = canvas.getBoundingClientRect(), s = 1000 / box.width;
+    return [((event.clientX - box.left) * s - 500) / ZOOM, (500 - (event.clientY - box.top) * s) / ZOOM];
+  };
+  canvas.onpointerdown = event => {
+    const p = pointer(event), d = a.map(v => Math.hypot(v[0] - p[0], v[1] - p[1]));
+    held = Math.min(...d) < 0.35 ? d.indexOf(Math.min(...d)) : -1;
+    if (held >= 0) canvas.setPointerCapture(event.pointerId);
+  };
+  canvas.onpointermove = event => {
+    if (held < 0) return;
+    const p = pointer(event), o = a[1 - held], area = Math.abs(p[0] * o[1] - p[1] * o[0]), r = Math.hypot(...p);
+    if (r < 0.6 || r > 3 || area < 0.4) return;  // keep the vectors independent and on screen
+    a[held] = p; reset();
+  };
+  canvas.onpointerup = canvas.onpointercancel = () => held = -1;
+
+  const polygon = (g, points, map) => { g.beginPath(); points.forEach(p => g.lineTo(...map(p))); g.closePath(); };
+  const dot = (g, [x, y], r, colour) => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  function arrow(g, [x, y], label) {
+    const t = Math.atan2(y - 500, x - 500);
+    g.strokeStyle = g.fillStyle = BLUE; g.lineWidth = 5; g.beginPath(); g.moveTo(500, 500); g.lineTo(x, y); g.stroke();
+    g.beginPath(); g.moveTo(x + 14 * Math.cos(t), y + 14 * Math.sin(t));
+    for (const s of [2.5, -2.5]) g.lineTo(x + 22 * Math.cos(t + s), y + 22 * Math.sin(t + s));
+    g.fill();
+    g.fillStyle = INK; g.font = "30px system-ui"; g.fillText(label, x + 18, y - 16);
+  }
+
+  function drawReal(electron) {
+    const g = real;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 1000, 1000);
+    for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+      const p = [i * a[0][0] + j * a[1][0], i * a[0][1] + j * a[1][1]];
+      if (Math.hypot(...p) > 6) continue;
+      polygon(g, cell.map(c => [c[0] + p[0], c[1] + p[1]]), toReal);
+      if (i === 0 && j === 0) { g.fillStyle = "#dbe8f8"; g.fill(); }
+      g.strokeStyle = LINE; g.lineWidth = 2; g.stroke();
+      dot(g, toReal(p), 7, MUTED);
+    }
+    a.forEach((v, i) => arrow(g, toReal(v), i ? "a₂" : "a₁"));
+    g.strokeStyle = ORANGE; g.lineWidth = 4; g.beginPath(); path.forEach(p => g.lineTo(...toReal(p))); g.stroke();
+    dot(g, toReal(electron), 13, ORANGE);
+  }
+
+  function drawZone(k) {
+    const g = zone, map = ([x, y]) => [500 + scale * x, 500 - scale * y];
+    g.drawImage(band, 0, 0, 1000, 1000);
+    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++)
+      dot(g, map([i * b[0][0] + j * b[1][0], i * b[0][1] + j * b[1][1]]), 7, INK);
+    polygon(g, bz, map); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
+    trace.forEach(p => dot(g, map(p), 3, ORANGE));
+    dot(g, map(k), 13, ORANGE);
+  }
+
+  return () => {
+    wasm.crystal_step(system, 6, DT);
+    wasm.crystal_electron(system);
+    const [x, y, kx, ky, vx, vy, inverseMass] = out(7);
+    if (Math.max(Math.abs(x), Math.abs(y)) > 500 / ZOOM) return reset();
+    path.push([x, y]); trace.push([kx, ky]);
+    if (path.length > 4000) path.shift();
+    if (trace.length > 900) trace.shift();
+    drawReal([x, y]); drawZone([kx, ky]);
+    $("c-velocity").textContent = `${Math.hypot(vx, vy).toFixed(2)}`;
+    $("c-mass").textContent = Math.abs(inverseMass) < 0.05 ? "very large" :
+      `${(1 / inverseMass).toFixed(2)}${inverseMass < 0 ? "  (negative: the force slows it down)" : ""}`;
+  };
+}
+
+function ising(wasm) {
+  const SIZE = 512, TC = 2 / Math.log(1 + Math.SQRT2), g = $("spins").getContext("2d");
+  const temperature = slider("i-t", v => v.toFixed(2)), UP = 0xffd6782a, DOWN = 0xfffbf3ee;  // 0xAABBGGRR
+  let system = wasm.ising_new(SIZE, 1), sweeps = 0;
+  $("i-tc").onclick = () => { temperature.value = TC; };
+  $("i-reset").onclick = () => { wasm.ising_free(system); system = wasm.ising_new(SIZE, Date.now() >>> 0); sweeps = 0; };
+  return () => {
+    const T = temperature.value;
+    sweeps += within(8, 8, () => wasm.ising_step(system, 1, T, UP, DOWN));
+    const pixels = new Uint8ClampedArray(wasm.memory.buffer, wasm.ising_step(system, 0, T, UP, DOWN), 4 * SIZE * SIZE);
+    g.putImageData(new ImageData(new Uint8ClampedArray(pixels), SIZE, SIZE), 0, 0);
+    $("i-e").textContent = wasm.ising_energy(system).toFixed(3);
+    $("i-exact").textContent = wasm.ising_exact_energy(T).toFixed(3);
+    $("i-m").textContent = Math.abs(wasm.ising_magnetization(system)).toFixed(3);
+    $("i-m-exact").textContent = (T < TC ? (1 - Math.sinh(2 / T) ** -4) ** 0.125 : 0).toFixed(3);
+    $("i-sweeps").textContent = sweeps.toLocaleString("en");
+  };
+}
+
+async function main() {
+  const response = await fetch("playground.wasm");
+  if (!response.ok) throw new Error("playground.wasm not found; build it as described in the README");
+  const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+  const create = { pendulum: pendulums, crystal, ising }, running = {};
+  let current;
+  const show = () => {
+    current = create[location.hash.slice(1)] ? location.hash.slice(1) : "pendulum";
+    for (const id in create) $(id).classList.toggle("on", id === current);
+    for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.hash === `#${current}`);
+    running[current] ??= create[current](instance.exports);
+  };
+  addEventListener("hashchange", show);
+  show();
+  const frame = () => { running[current](); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+}
+main().catch(error => $("error").textContent = location.protocol === "file:"
+  ? "Open this page through a local server: python -m http.server" : `Could not start: ${error.message}`);
+</script>
+</body>
+</html>
