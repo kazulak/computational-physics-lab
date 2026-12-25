@@ -8,8 +8,9 @@ checks it against something known independently, and reports what the numerics s
 | 01 | [N-link pendulum](projects/01-pendulum) | Can an integrator keep the energy constant by construction? | Yes: error $6\times10^{-12}$ after 300 s, vs 2 % (symplectic) and 5 % (RK4). Chaos: $\lambda_{\max} \approx 1.4\ \mathrm{s^{-1}}$ |
 | 02 | [2D Ising model](projects/02-ising) | Where is the critical point, and why do local updates fail near it? | $T_c = 2.26 \pm 0.01$ (exact 2.269); $z = 2.19 \pm 0.13$ (Metropolis) vs $0.18 \pm 0.07$ (Wolff) |
 | 03 | [Transverse-field Ising chain](projects/03-spin-chain) | What does a quantum phase transition look like in 20 spins? | gap curves cross within $10^{-3}$ of $h_c = J$; central charge $c = 0.50 \pm 0.01$ (exact 1/2) |
+| 04 | [Quantum kicked rotor](projects/04-kicked-rotor) | Why does a quantum rotor stop diffusing when the classical one does not? | in progress |
 
-Next: quantum kicked rotor (in progress) · quench dynamics of the Ising chain · KPZ growth and Tracy–Widom statistics.
+Next: quench dynamics of the Ising chain · KPZ growth and Tracy–Widom statistics.
 
 ## Usage
 
