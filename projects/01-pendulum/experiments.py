@@ -1,68 +1,64 @@
-"""Reproduce the figures in README.md:  python projects/01-pendulum/experiments.py"""
+"""Reproduce the figures in README.md:  python projects/01-pendulum/experiments.py   (about 3 minutes)"""
 
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.integrate import solve_ivp
 
-from cplab.integrators import implicit_midpoint_step, integrate, rk4_step
-from pendulum import NPendulum
+from pendulum import energy_conserving, lyapunov, pendulum, rk4, symplectic, trajectory
 
 FIG = Path(__file__).parent / "figures"
-BLUE, ORANGE, INK, MUTED = "#2a78d6", "#eb6834", "#1f1f1f", "#6b6b6b"
-plt.rcParams.update({
-    "figure.dpi": 150, "font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
-    "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
-    "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6, "lines.linewidth": 1.5,
-})
+BLUE, ORANGE, AQUA, INK, MUTED = "#2a78d6", "#eb6834", "#1baf7a", "#1f1f1f", "#6b6b6b"
+plt.style.use(Path(__file__).parents[1] / "style.mplstyle")
 
-DOUBLE = NPendulum([1.0, 1.0], [1.0, 1.0])
+G = 9.81
+H = pendulum([1.0, 1.0], [1.0, 1.0], G)
+CHAOTIC, REGULAR = np.array([2.0, 2.5, 0.0, 0.0]), np.array([0.3, 0.3, 0.0, 0.0])
 
 
-def energy_drift(t_end=500.0, dt=0.02):
-    """Non-symplectic RK4 vs symplectic implicit midpoint, same dt, chaotic double pendulum."""
-    y0 = DOUBLE.state_from_angles([2.0, 2.5], [0.0, 0.0])
-    H0 = DOUBLE.energy(y0)
-    n = int(t_end / dt)
-    fig, ax = plt.subplots(figsize=(6.4, 3.4))
-    for step, label, color, dy in [(rk4_step, "RK4 (order 4): secular drift", ORANGE, 6),
-                                   (implicit_midpoint_step, "implicit midpoint (order 2, symplectic): bounded", BLUE, -6)]:
-        t, ys = integrate(step, DOUBLE.rhs, y0, dt, n)
-        err = np.abs(np.array([DOUBLE.energy(y) for y in ys]) - H0) / abs(H0)
-        envelope = np.maximum.accumulate(err)
-        ax.semilogy(t, envelope, color=color)
-        ax.annotate(label, (t[-1], envelope[-1]), xytext=(-4, dy), textcoords="offset points",
-                    ha="right", va="bottom" if dy > 0 else "top", color=INK, fontsize=9)
-        print(f"{label:50s} max |dH/H0| = {err.max():.2e}, final = {err[-1]:.2e}")
-    ax.set(xlabel="t [s]", ylabel=r"$\max_{s \leq t}\ |H(s)-H_0|\,/\,H_0$", xlim=(0, t_end), ylim=(None, 1),
-           title=f"Energy error, chaotic double pendulum, dt = {dt}")
+def energy_drift(t_end=300.0, dt=0.02):
+    """Same H, same dt, three steps that preserve different things."""
+    fig, ax = plt.subplots(figsize=(6.4, 3.8))
+    t = dt * np.arange(round(t_end / dt) + 1)
+    for method, label, color, va in [(rk4, "RK4: drifts", ORANGE, "bottom"),
+                                     (symplectic, "symplectic: bounded", BLUE, "top"),
+                                     (energy_conserving, "energy-conserving: round-off", AQUA, "bottom")]:
+        E = H(trajectory(method(H, dt), CHAOTIC, len(t) - 1))
+        error = np.maximum.accumulate(np.abs(E / E[0] - 1))
+        ax.semilogy(t[1:], error[1:], color=color)
+        ax.annotate(label, (t_end, error[-1]), xytext=(-4, 5 if va == "bottom" else -5), textcoords="offset points",
+                    ha="right", va=va, color=INK, fontsize=9)
+        print(f"{method.__name__:18s} max |dE/E0|: " + ", ".join(
+            f"{error[round(s / dt)]:.2e} (t = {s})" for s in (100, 200, 300)))
+    ax.set(xlabel="t [s]", ylabel=r"largest $|E/E_0 - 1|$ up to time $t$", xlim=(0, t_end), ylim=(1e-16, 1),
+           title=f"Energy error of a chaotic double pendulum, dt = {dt} s")
     fig.tight_layout()
     fig.savefig(FIG / "energy_drift.png")
 
 
-def chaos(t_end=30.0, delta0=1e-9):
-    """Growth of a tiny perturbation: regular (low energy) vs chaotic (high energy)."""
-    t_eval = np.linspace(0, t_end, 3000)
-    fig, ax = plt.subplots(figsize=(6.4, 3.4))
-    for angles, label, color in [([0.3, 0.3], "low energy: regular", BLUE),
-                                 ([2.0, 2.5], "high energy: chaotic", ORANGE)]:
-        y0 = DOUBLE.state_from_angles(angles, [0.0, 0.0])
-        runs = [solve_ivp(DOUBLE.rhs, (0, t_end), y, t_eval=t_eval, method="DOP853",
-                          rtol=1e-12, atol=1e-12).y
-                for y in (y0, y0 + np.r_[delta0, 0, 0, 0])]
-        sep = np.linalg.norm(runs[0] - runs[1], axis=0)
-        ax.semilogy(t_eval, sep, color=color, lw=1)
-        ax.annotate(label, (t_eval[-1], sep[-1]), xytext=(-4, 6), textcoords="offset points",
-                    ha="right", color=INK, fontsize=9)
-        if "chaotic" in label:  # largest Lyapunov exponent from the exponential-growth window
-            window = (sep > 1e3 * delta0) & (sep < 1e-2)
-            lam = np.polyfit(t_eval[window], np.log(sep[window]), 1)[0]
-            print(f"estimated largest Lyapunov exponent ~ {lam:.2f} 1/s")
-            ax.text(0.02, 0.92, rf"$\lambda_{{\max}} \approx {lam:.1f}\ \mathrm{{s^{{-1}}}}$",
-                    transform=ax.transAxes, color=INK)
-    ax.set(xlabel="t [s]", ylabel=r"phase-space separation $|\delta y(t)|$", xlim=(0, t_end),
-           title=rf"Sensitivity to initial conditions, $|\delta y(0)| = 10^{{{int(np.log10(delta0))}}}$")
+def same_energy_starts(q1):
+    """Starts at rest with the energy of CHAOTIC (V = g [2 (1 - cos q1) + 1 - cos q2] fixes q2)."""
+    q2 = np.arccos(1 - (H(CHAOTIC) / G - 2 * (1 - np.cos(q1))))
+    return np.stack([q1, q2, 0 * q1, 0 * q1], axis=-1)
+
+
+def chaos(t_end=600.0, dt=0.01):
+    """Running Lyapunov estimate for several starts on one energy shell, and for a low-energy start."""
+    starts = np.vstack([same_energy_starts(np.array([1.95, 1.98, 2.0, 2.02, 2.05, 2.1])), REGULAR])
+    t, lam = lyapunov(rk4(H, dt), starts, dt, round(t_end / dt))
+    final = lam[-1, :-1]
+    print("chaotic starts, lambda =", np.round(final, 3), f"mean {final.mean():.3f}, std {final.std(ddof=1):.3f}")
+    print(f"at t = 10 s the same starts give {lam[99, :-1].min():.2f} to {lam[99, :-1].max():.2f}")
+    print(f"regular start, lambda = {lam[-1, -1]:.4f}")
+    fig, ax = plt.subplots(figsize=(6.4, 3.8))
+    ax.semilogx(t, lam[:, :-1], color=ORANGE, lw=1)
+    ax.semilogx(t, lam[:, -1], color=BLUE)
+    ax.annotate(rf"high energy, 6 starts: $\lambda \approx {final.mean():.1f}\ \mathrm{{s^{{-1}}}}$", (t_end, final.max()),
+                xytext=(-4, 24), textcoords="offset points", ha="right", color=INK, fontsize=9)
+    ax.annotate(r"low energy: $\lambda \to 0$", (t_end, lam[-1, -1]), xytext=(-4, 10), textcoords="offset points",
+                ha="right", color=INK, fontsize=9)
+    ax.set(xlabel="averaging time t [s]", ylabel=r"estimate of $\lambda_{\max}$ [s$^{-1}$]", xlim=(1, t_end), ylim=(-0.2, 2.6),
+           title="Largest Lyapunov exponent needs a long average")
     fig.tight_layout()
     fig.savefig(FIG / "chaos.png")
 

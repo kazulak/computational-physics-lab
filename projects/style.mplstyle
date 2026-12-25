@@ -1,0 +1,13 @@
+# Shared by every projects/*/experiments.py
+figure.dpi: 150
+font.size: 10
+axes.spines.top: False
+axes.spines.right: False
+axes.edgecolor: 6b6b6b
+axes.labelcolor: 1f1f1f
+xtick.color: 6b6b6b
+ytick.color: 6b6b6b
+axes.grid: True
+grid.color: e6e6e6
+grid.linewidth: 0.6
+lines.linewidth: 1.5
