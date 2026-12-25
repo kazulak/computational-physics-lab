@@ -93,3 +93,12 @@ def test_gap_limits():
     assert gap(8, 0.0) < 1e-12  # h = 0, PBC: degenerate ferromagnet
     assert gap(10, 0.3) < 1e-3  # ordered phase: near-degenerate parity pair
     assert abs(10 * gap(10, 1.0) - np.pi / 2) < 0.05  # critical: L * gap -> 2 pi v x_sigma = pi/2
+
+
+@pytest.mark.parametrize("L", [8, 12])  # dense and Lanczos paths
+@pytest.mark.parametrize("h", [0.5, 1.0, 1.4])
+def test_gap_matches_free_fermions(L, h):
+    """PBC, even L: E1 is the lowest odd-parity state, with momenta 2 pi n / L and k = 0 contributing -(J - h)."""
+    k = 2 * np.pi * np.arange(1, L) / L
+    E1 = -np.sum(np.sqrt(1 + h**2 - 2 * h * np.cos(k))) - (1 - h)
+    assert abs(gap(L, h) - (E1 - ground_energy_free_fermion(L, h))) < 1e-9

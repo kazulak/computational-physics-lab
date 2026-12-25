@@ -11,11 +11,7 @@ from tfim import entanglement_entropy, gap, spectrum
 
 FIG = Path(__file__).parent / "figures"
 BLUE, ORANGE, AQUA, YELLOW, INK, MUTED = "#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#1f1f1f", "#6b6b6b"
-plt.rcParams.update({
-    "figure.dpi": 150, "font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
-    "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
-    "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6, "lines.linewidth": 1.5,
-})
+plt.style.use(Path(__file__).parents[1] / "style.mplstyle")
 
 # uniform grid on [0.5, 1.5] plus extra points around h_c = 1
 H_GRID = np.unique(np.round(np.r_[np.linspace(0.5, 1.5, 21), np.linspace(0.9, 1.1, 9)], 4))

@@ -163,6 +163,17 @@ def jackknife(f, *series, n_blocks=20):
     return full, np.sqrt((n_blocks - 1) / n_blocks * np.sum((loo - loo.mean()) ** 2))
 
 
+def crossing(window, T, Ua, dUa, Ub, dUb, rng=None):
+    """Temperature where quadratic fits of two curves U(T) intersect inside window (None if they don't).
+    With rng, the data are first resampled within their errors (parametric bootstrap)."""
+    lo, hi = window
+    sel = (T >= lo - 1e-9) & (T <= hi + 1e-9)
+    fits = [np.polyfit(T[sel], U[sel] + (dU[sel] * rng.normal(size=sel.sum()) if rng else 0), 2, w=1 / dU[sel])
+            for U, dU in ((Ua, dUa), (Ub, dUb))]
+    roots = [r.real for r in np.roots(fits[0] - fits[1]) if abs(r.imag) < 1e-12 and lo <= r.real <= hi]
+    return min(roots, key=lambda r: abs(r - (lo + hi) / 2), default=None)
+
+
 def tau_int(x, c=6.0):
     """Integrated autocorrelation time tau = 1/2 + sum_{t=1}^W rho(t) and its error, with Sokal's
     automatic window: the smallest W with W >= c * tau(W). Returns (nan, nan) if no such W."""

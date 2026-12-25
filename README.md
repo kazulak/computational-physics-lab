@@ -1,39 +1,29 @@
 # Computational Physics Lab
 
-Self-study projects in computational physics. Each one asks a concrete physics question, builds a minimal model,
-**validates it against known results**, and reports what the numerics show. No frontends, just physics, numerics and tests.
+A set of small computational physics studies. Each one asks a concrete question, builds a minimal model,
+checks it against something known independently, and reports what the numerics show.
 
-| # | Project | Physics | Methods |
+| # | Study | Question | Main result |
 |---|---|---|---|
-| 01 | [N-link pendulum](projects/01-pendulum) | Hamiltonian mechanics, deterministic chaos | symplectic vs. non-symplectic integration, Lyapunov exponents |
-| 02 | [2D Ising model](projects/02-ising) | classical phase transitions, critical slowing down | Metropolis vs Wolff Monte Carlo, Binder cumulants, autocorrelation analysis |
-| 03 | [Transverse-field Ising chain](projects/03-spin-chain) | quantum phase transitions, entanglement, CFT | sparse exact diagonalization (Lanczos), free-fermion solution, finite-size scaling |
+| 01 | [N-link pendulum](projects/01-pendulum) | Can an integrator keep the energy constant by construction? | Yes: error $6\times10^{-12}$ after 300 s, vs 2 % (symplectic) and 5 % (RK4). Chaos: $\lambda_{\max} \approx 1.4\ \mathrm{s^{-1}}$ |
+| 02 | [2D Ising model](projects/02-ising) | Where is the critical point, and why do local updates fail near it? | $T_c = 2.26 \pm 0.01$ (exact 2.269); $z = 2.19 \pm 0.13$ (Metropolis) vs $0.18 \pm 0.07$ (Wolff) |
+| 03 | [Transverse-field Ising chain](projects/03-spin-chain) | What does a quantum phase transition look like in 20 spins? | gap curves cross within $10^{-3}$ of $h_c = J$; central charge $c = 0.50 \pm 0.01$ (exact 1/2) |
 
-Planned (one at a time): quantum mechanics (split-operator time evolution, spectra), complex systems beyond equilibrium Ising (finite-size-scaling collapse, percolation),
-many-body physics beyond free fermions (Heisenberg/XXZ chains with symmetry sectors).
+Next: quantum kicked rotor (in progress) · quench dynamics of the Ising chain · KPZ growth and Tracy–Widom statistics.
 
 ## Usage
 
+Python 3.10 or newer.
+
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-pytest                                              # all validation tests
-python projects/01-pendulum/experiments.py          # regenerate a project's figures
+pip install -r requirements.txt
+pytest                                        # all checks
+python projects/01-pendulum/experiments.py    # regenerate a study's figures
 ```
 
-## Layout and rules
+## Rules
 
-```text
-cplab/                  shared numerics; code moves here only once a 2nd project needs it
-projects/NN-name/
-    README.md           question → model → validation → results → lessons
-    <model>.py          the physics
-    experiments.py      reproduces every figure in the README
-    test_<model>.py     checks against analytic / independent results
-    figures/            committed outputs
-```
-
-1. One project at a time. Finish it (README with results) before starting the next.
-2. Every result needs a validation test against something independent: analytic limits, conservation laws, or published numbers.
-3. Plain Python + NumPy/SciPy/Matplotlib. Add a dependency only when a project needs it.
-4. Figures are reproducible from a single script.
+1. One study at a time, each in its own folder: `README.md`, one model file, `experiments.py`, tests, `figures/`.
+2. Every result is tested against something independent: an exact solution, a conservation law or a published number.
+3. Every figure comes from `experiments.py`.
+4. Plain NumPy, SciPy and Matplotlib. Code is shared only once two studies need it.

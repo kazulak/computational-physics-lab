@@ -1,67 +1,79 @@
-# 01 · N-link pendulum: Hamiltonian dynamics, symplectic integration, chaos
+# 01 · N-link pendulum: declare the energy, derive the rest
 
-**Question.** For a planar chain of N point masses on rigid massless rods, how do the choice of integrator
-and the energy regime shape what we can trust about long-time dynamics?
+**Question.** The energy of a free pendulum is constant, but in a simulation it usually isn't. Can the integrator
+guarantee it, and what does that cost?
 
 ## Model
 
-Absolute angles $q_i$ (from the downward vertical), conjugate momenta $p_i$. With
-$A_{ij} = l_i l_j \sum_{k \ge \max(i,j)} m_k$:
+The only physics in the code is one function, the energy of $N$ point masses on rigid massless rods. With absolute
+angles $q_i$, momenta $p_i$ and $\mu_j = \sum_{k\ge j} m_k$:
 
 $$
-H(q,p) = \tfrac12\, p^\top M(q)^{-1} p \;+\; \sum_j g\, l_j \Big(\sum_{k\ge j} m_k\Big)(1-\cos q_j),
-\qquad M_{ij}(q) = A_{ij}\cos(q_i - q_j).
+H(q,p) = \tfrac12\, p^\top M(q)^{-1} p + \sum_j g\, l_j\, \mu_j\,(1-\cos q_j),
+\qquad M_{ij}(q) = l_i l_j\, \mu_{\max(i,j)} \cos(q_i - q_j).
 $$
 
-$$
-\dot q = M^{-1}p, \qquad
-\dot p_r = -g\, l_r \Big(\sum_{k\ge r} m_k\Big)\sin q_r \;-\; \dot q_r \sum_k A_{rk}\,\dot q_k \sin(q_r - q_k) \;+\; Q_r(t,q,\dot q).
-$$
+Everything else is derived from $H$ by functions that know nothing about pendulums:
 
-$H$ is **not separable** ($T$ depends on $q$ via $M(q)$) for $N \ge 2$, so explicit symplectic
-Euler and leapfrog don't apply. I use the **implicit midpoint rule**, which is symplectic for any $H$.
+```python
+H    = pendulum(masses=[1, 1], lengths=[1, 1])     # y -> energy
+step = energy_conserving(H, dt=0.02)               # y -> y
+ys   = trajectory(step, y0, n=1000)
+```
 
-Code: [`pendulum.py`](pendulum.py) (model), [`../../cplab/integrators.py`](../../cplab/integrators.py) (RK4, implicit midpoint).
+- **Equations of motion.** $\dot y = J\,\nabla H(y)$, with the exact gradient from complex-step differentiation,
+  $\partial_k H = \mathrm{Im}\,H(y + i\varepsilon e_k)/\varepsilon$ [1]. No forces are derived by hand.
+- **Steps** are pure functions $y \mapsto y$, so the same `trajectory`, `lyapunov` and tests work for all three:
+
+| Step | Update $d = y_{n+1} - y_n$ | Preserves |
+|---|---|---|
+| `rk4` | explicit, order 4 | neither |
+| `symplectic` (implicit midpoint) | $d = \Delta t\, J\,g$, with $g = \nabla H(\tfrac{y_n+y_{n+1}}2)$ | phase-space structure |
+| `energy_conserving` (discrete gradient [2]) | $d = \Delta t\, J\,\bar g$, with $\bar g = g + d\,\dfrac{H(y_{n+1}) - H(y_n) - g\cdot d}{\lvert d\rvert^2}$ | energy |
+
+Why the last one works: $\bar g$ is built so that $\bar g\cdot d = H(y_{n+1}) - H(y_n)$. Since $d = \Delta t\,J\bar g$ is
+orthogonal to $\bar g$, the energy change is zero for any $H$ and any $\Delta t$.
+
+Code: [`pendulum.py`](pendulum.py).
 
 ## Validation ([`test_pendulum.py`](test_pendulum.py))
 
-| Check | Result |
+| Check | Agreement |
 |---|---|
-| `rhs` equals Hamilton's equations from finite differences of $H$ (N = 3, random state) | agrees to 1e-7 |
-| Double-pendulum accelerations vs the textbook closed-form Lagrangian result | agrees to 1e-6 rel. |
-| Single pendulum period vs the exact $T = 4\sqrt{l/g}\,K(\sin^2\tfrac{\theta_0}{2})$, up to $\theta_0 = 3$ rad | agrees to 1e-7 rel. |
-| $M(q)$ symmetric positive definite (N = 4) | ✓ |
-| One-step map $\Phi$ satisfies $D\Phi^\top J\, D\Phi = J$ for implicit midpoint, not for RK4 | ✓ |
-| Convergence orders 4 (RK4) and 2 (midpoint); exact conservation of quadratic invariants | ✓ (`cplab/test_integrators.py`) |
+| Accelerations vs the textbook double-pendulum Lagrangian result | $10^{-6}$ relative |
+| Single-pendulum period vs $4\sqrt{l/g}\,K(\sin^2\tfrac{\theta_0}{2})$, up to $\theta_0 = 3$ rad | $10^{-7}$ relative |
+| $\nabla H$ vs finite differences, $N = 3$ | $10^{-7}$ |
+| Convergence orders 4, 2, 2 on the double pendulum | ±0.15 |
+| One step conserves energy only for `energy_conserving`; $D^\top J D = J$ only for `symplectic` | ✓ |
+| `lyapunov` on solvable systems: $H = (p^2-\omega^2q^2)/2$ gives $\omega$, the harmonic oscillator gives 0 | 1 % |
 
 ## Results
 
-Reproduce with `python projects/01-pendulum/experiments.py` (≈20 s).
+Reproduce with `python projects/01-pendulum/experiments.py` (1–3 min). Double pendulum, $m = l = 1$, released from rest.
 
-**Energy error over long times.** Double pendulum ($m = l = 1$, $\theta_0 = (2.0, 2.5)$ rad, chaotic), $\Delta t = 0.02$.
+![energy error](figures/energy_drift.png)
 
-![energy drift](figures/energy_drift.png)
+From $\theta = (2.0, 2.5)$ rad the motion is chaotic. RK4 drifts steadily (4.8 % at 300 s). The symplectic step makes a 1.7 %
+error early on that never grows. The energy-conserving step accumulates only $6\times10^{-12}$, from solver tolerance and round-off.
 
-RK4 is more accurate at first, but its energy error grows steadily (7 % by t = 500 s). The symplectic,
-lower-order midpoint rule keeps the error bounded (≈2 %, no drift), because it exactly conserves a
-nearby "shadow" Hamiltonian (backward error analysis). The two cross at t ≈ 140 s.
+![Lyapunov exponent](figures/chaos.png)
 
-**Sensitivity to initial conditions.** Two trajectories separated by $10^{-9}$, integrated with DOP853 at rtol = 1e-12.
-
-![chaos](figures/chaos.png)
-
-At low energy the separation stays bounded (quasi-periodic motion). At high energy it grows exponentially until
-it saturates at the size of the accessible phase space. A linear fit gives a largest Lyapunov exponent of $\lambda_{\max} \approx 1.9\ \mathrm{s^{-1}}$,
-which sets a predictability horizon of $\sim \lambda^{-1}\ln(1/\delta_0) \approx 10$ s.
+Six starts with the same energy give $\lambda_{\max} = 1.44\ \mathrm{s^{-1}}$ after 600 s, with a spread of 0.03. After 10 s the same
+starts give anything from 0.9 to 1.8. At low energy, from $(0.3, 0.3)$ rad, the estimate falls towards 0: regular motion.
 
 ## Lessons
 
-- Higher order is not better in the long run. For long Hamiltonian runs, *structure preservation* beats local accuracy.
-- An earlier version (an interactive web app, in git history at `9f0e6ec`) had a step labelled "symplectic Euler"
-  that updated $p$ explicitly with $\dot p(q_n, p_n)$. That is symplectic only for separable $H$. For the double pendulum, its
-  Jacobian determinant is 1.029 per step, so it doesn't even preserve phase-space volume. The tests here exist to catch exactly this.
-- A single-trajectory "Lyapunov exponent" is a rough estimate. The proper method is Benettin's algorithm (tangent dynamics + periodic renormalisation).
+- **Constant energy is not the same as a correct trajectory.** It is one constraint among many; in the chaotic regime
+  every method loses the true trajectory within some tens of seconds.
+- **You have to choose.** For a system with no other conserved quantities, a fixed-step method cannot in general be both
+  symplectic and exactly energy-conserving [3].
+- **A short-time growth rate is not a Lyapunov exponent.** An earlier version fitted 4 s of one trajectory and got 1.9.
+  Benettin's method [4], averaged over a long run, gives 1.4.
+- Deriving the motion from $H$ costs speed (one gradient ≈ 0.1 ms) but removes the hand-derived equations, where sign errors hide.
 
-## Possible extensions
+## References
 
-Benettin's Lyapunov spectrum · Poincaré sections vs energy (KAM breakdown) · driven damped pendulum and its bifurcation diagram.
+1. W. Squire and G. Trapp, SIAM Rev. **40**, 110 (1998), [doi](https://doi.org/10.1137/S003614459631241X)
+2. O. Gonzalez, J. Nonlinear Sci. **6**, 449 (1996), [doi](https://doi.org/10.1007/BF02440162)
+3. Ge Zhong and J. E. Marsden, Phys. Lett. A **133**, 134 (1988), [doi](https://doi.org/10.1016/0375-9601(88)90773-6)
+4. G. Benettin, L. Galgani, A. Giorgilli and J.-M. Strelcyn, Meccanica **15**, 9 (1980), [doi](https://doi.org/10.1007/BF02128236)
