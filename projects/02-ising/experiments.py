@@ -5,17 +5,12 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.optimize import brentq
 
-from ising import (TC, blocking_error, jackknife, onsager_m, run_metropolis, run_wolff, tau_int)
+from ising import TC, blocking_error, crossing, jackknife, onsager_m, run_metropolis, run_wolff, tau_int
 
 FIG = Path(__file__).parent / "figures"
 BLUE, ORANGE, AQUA, INK, MUTED = "#2a78d6", "#eb6834", "#1baf7a", "#1f1f1f", "#6b6b6b"
-plt.rcParams.update({
-    "figure.dpi": 150, "font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
-    "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
-    "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6, "lines.linewidth": 1.5,
-})
+plt.style.use(Path(__file__).parents[1] / "style.mplstyle")
 
 SIZES = (8, 16, 32)
 COLORS = dict(zip(SIZES, (BLUE, ORANGE, AQUA)))
@@ -52,19 +47,6 @@ def magnetization_plot(data):
     fig.savefig(FIG / "magnetization.png")
 
 
-def crossing(T, Ua, dUa, Ub, dUb, rng=None):
-    """Intersection of quadratic fits of two U4 curves inside WINDOW (None if they don't cross).
-    With rng, the data are resampled within their errors (parametric bootstrap)."""
-    sel = (T >= WINDOW[0] - 1e-9) & (T <= WINDOW[1] + 1e-9)
-    polys = []
-    for U, dU in ((Ua, dUa), (Ub, dUb)):
-        y = U[sel] + (dU[sel] * rng.normal(size=sel.sum()) if rng else 0)
-        polys.append(np.polyfit(T[sel], y, 2, w=1 / dU[sel]))
-    d = polys[0] - polys[1]
-    roots = [r.real for r in np.roots(d) if abs(r.imag) < 1e-12 and WINDOW[0] <= r.real <= WINDOW[1]]
-    return min(roots, key=lambda r: abs(r - np.mean(WINDOW))) if roots else None
-
-
 def binder_plot(data):
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
     show = (T_GRID >= 2.15) & (T_GRID <= 2.4)
@@ -74,7 +56,7 @@ def binder_plot(data):
     ax.axvline(TC, color=MUTED, ls=":", lw=1)
     rng, lines, estimates = np.random.default_rng(0), [], {}
     for La, Lb in [(8, 16), (16, 32), (8, 32)]:
-        args = (T_GRID, data[La][2], data[La][3], data[Lb][2], data[Lb][3])
+        args = (WINDOW, T_GRID, data[La][2], data[La][3], data[Lb][2], data[Lb][3])
         t_x = crossing(*args)
         boot = [crossing(*args, rng=rng) for _ in range(300)]
         boot = [b for b in boot if b is not None]
@@ -94,9 +76,9 @@ def binder_plot(data):
 
 
 def fit_power_law(L, tau, err):
-    """Weighted least squares of log tau = log a + z log L. Returns z and its error."""
+    """Weighted least squares of log tau = log a + z log L. Returns z, its error and log a."""
     p, cov = np.polyfit(np.log(L), np.log(tau), 1, w=tau / err, cov="unscaled")
-    return p[0], np.sqrt(cov[0, 0])
+    return p[0], np.sqrt(cov[0, 0]), p[1]
 
 
 def autocorrelation_plot(L_fit_min=16):
@@ -121,11 +103,11 @@ def autocorrelation_plot(L_fit_min=16):
     zs = {}
     for (name, vals), color, label_xy in zip(res.items(), (ORANGE, BLUE, AQUA), ((-6, 6), (-6, -14), (-6, 6))):
         tau, err = np.array(vals).T
-        z, dz = fit_power_law(np.array(Ls)[fit], tau[fit], err[fit])
+        z, dz, log_a = fit_power_law(np.array(Ls)[fit], tau[fit], err[fit])
         zs[name] = (z, dz)
         ax.errorbar(Ls, tau, err, fmt="o", ms=4, capsize=2, color=color)
         x = np.array([L_fit_min, Ls[-1]])
-        a = np.exp(np.polyval(np.polyfit(np.log(np.array(Ls)[fit]), np.log(tau[fit]), 1, w=tau[fit] / err[fit]), np.log(x)))
+        a = np.exp(log_a) * x**z
         ax.plot(x, a, color=color, lw=1)
         ax.annotate(rf"{name}: $z = {z:.2f} \pm {dz:.2f}$", (Ls[-1], a[-1]), xytext=label_xy, textcoords="offset points",
                     ha="right", color=INK, fontsize=9)

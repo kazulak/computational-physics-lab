@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ising import (TC, blocking_error, energy, exact, local_dE, magnetization, metropolis_sweep,
+from ising import (TC, blocking_error, crossing, energy, exact, jackknife, local_dE, magnetization, metropolis_sweep,
                    onsager_m, onsager_u, run_metropolis, run_wolff, tau_int)
 
 RNG = np.random.default_rng(0)
@@ -104,3 +104,23 @@ def test_statistics_on_ar1_process():
     assert np.isclose(blocking_error(x), sigma * np.sqrt(2 * tau / n), rtol=0.2)
     iid = np.random.default_rng(5).normal(size=n)
     assert np.isclose(blocking_error(iid), 1 / np.sqrt(n), rtol=0.1) and abs(tau_int(iid)[0] - 0.5) < 0.05
+
+
+def test_jackknife_error_of_a_nonlinear_function():
+    """For f = <x>^2 on white noise with mean 2, error propagation gives 2 |<x>| sigma / sqrt(n) = 4 / sqrt(n)."""
+    n = 100_000
+    x = 2 + np.random.default_rng(6).normal(size=n)
+    value, err = jackknife(lambda mean: mean**2, x, n_blocks=200)
+    assert abs(value - 4) < 4 * err
+    assert np.isclose(err, 4 / np.sqrt(n), rtol=0.2)
+
+
+def test_crossing_finds_a_known_intersection():
+    """Two parabolas that meet at T = 2.27 inside the window and again at T = 3.27 outside it."""
+    T = np.linspace(2.1, 2.5, 17)
+    base, err = 0.6 - 0.5 * (T - 2.2) ** 2, np.full(T.size, 1e-3)
+    args = ((2.2, 2.35), T, base, err, base + (T - 2.27) * (T - 3.27), err)
+    assert crossing(*args) == pytest.approx(2.27, abs=1e-9)
+    boot = [crossing(*args, rng=np.random.default_rng(i)) for i in range(200)]
+    assert 0 < np.std(boot) < 5e-3 and abs(np.mean(boot) - 2.27) < 1e-3
+    assert crossing((2.3, 2.4), *args[1:]) is None

@@ -30,7 +30,7 @@ Binder cumulant: $U_4 = 1 - \dfrac{\langle m^4 \rangle}{3 \langle m^2 \rangle^2}
 
 Code: [`ising.py`](ising.py) (model, algorithms, exact references, statistics).
 
-## Validation ([`test_ising.py`](test_ising.py), 10 s for the whole file)
+## Validation ([`test_ising.py`](test_ising.py))
 
 | Check | Result |
 |---|---|
@@ -41,10 +41,8 @@ Code: [`ising.py`](ising.py) (model, algorithms, exact references, statistics).
 | Metropolis $L = 32$, energy per spin vs Onsager $u(T)$ | $T=1.5$: $-1.95157(47)$ vs $-1.95112$; $T=3.5$: $-0.66333(125)$ vs $-0.66012$ |
 | Onsager limits: $u(0.2)+2 = 0$ to $10^{-6}$; $u(10^3) = -0.0020000 \approx -2\beta$; $u$ monotone in $T$; $m(2.0) = 0.911319$ (hand calculation) | ✓ |
 | Statistics on an AR(1) process ($a = 0.9$, exact $\tau_{\mathrm{int}} = 9.5$) | $\tau_{\mathrm{int}} = 9.94 \pm 0.35$; blocking error within 4 % of $\sigma_x\sqrt{2\tau/n}$ |
+| Jackknife error of a nonlinear function vs error propagation; `crossing` on two curves with a known intersection | ✓ |
 | White noise | $\tau_{\mathrm{int}} = 0.493 \pm 0.004$, blocking error 0.00232 vs $1/\sqrt n = 0.00224$ |
-
-The $L=32$ test tolerance is plain $4\sigma$ (away from $T_c$, $\xi \lesssim 2$, so finite-size effects $\sim e^{-L/\xi}$ are negligible).
-The $T = 3.5$ test seed sits at $-2.6\sigma$, but an independent check (8 other seeds, 10 000 sweeps each) pooled to $+1.8\sigma$, so there is no detectable bias.
 
 ## Results
 
@@ -92,26 +90,18 @@ means the dominant uncertainty here is systematic: the fit model and corrections
 Weighted power-law fits for $L \ge 16$ give $z = 2.19 \pm 0.13$ for Metropolis (literature: $2.1665(12)$ [1]), $z = 0.18 \pm 0.07$ for Wolff in sweeps and $0.42 \pm 0.07$ per cluster flip.
 The two Wolff exponents differ by the growth of the cluster fraction: $\langle C \rangle / N$ falls from 0.645 to 0.392 between $L = 8$ and 64, roughly $L^{-1/4}$ as expected from $\langle C \rangle \sim \chi \sim L^{7/4}$.
 A local update changes one spin, so it has to diffuse a domain of size $\xi \sim L$ around, which costs $\sim L^2$ sweeps. A cluster update flips such a domain in one move.
-At $L = 64$ Metropolis needs about 140 times more sweeps per independent sample. In wall time the gap is smaller, because my vectorised Metropolis sweep (0.12 to 0.24 ms) is much cheaper than a
-Python-loop Wolff sweep-equivalent (≈ 0.5 ms at $L=16$, 1.8 ms at $L=32$), but Wolff already wins at $L = 16$ and the advantage grows as $L^{2}$.
+At $L = 64$ Metropolis needs about 140 times more sweeps per independent sample.
 
 ## Lessons
 
-- **Critical slowing down is a property of the dynamics, not of the physics.** Same distribution, same $T_c$, but $z \approx 2.2$ vs $z \lesssim 0.4$ depending on the update.
-- **A cluster-size-dependent measurement rule biased the Wolff results.** My first version measured after "at least $N$ spins have been flipped". That stopping rule depends on the cluster sizes,
-  which depend on the state, and it gave $\langle e \rangle = -1.237$ vs the exact $-1.017$ for $L=4$, $T=3$. The $L=4$ enumeration test caught it. The fix is a fixed number of cluster flips per measurement, calibrated after burn-in.
-- **Fit choices matter more than the error bars.** A quadratic fit of $U_4$ over the wider window $[2.15, 2.40]$ gave $T_\times(16,32) = 2.248$, 0.9 % low, with a bootstrap error of 0.002, because the curves bend.
-  Narrowing to $[2.20, 2.35]$ gives 2.256. Three other seeds (ad hoc, not in `experiments.py`) put that pair at 2.262 to 2.266, so this particular run's pair estimates have a scatter of about 0.01, not 0.003.
-  The quoted errors are statistical only, and three sizes are too few to extrapolate the crossings.
-- **Small $L$ limits the exponents.** Between $L = 8$ and 16 the Metropolis effective slope is only 1.6, so I fit $L \ge 16$ (5 points); the $\tau_{\mathrm{int}}$ errors are 6 to 19 % even with $\approx 40\,L^2$ sweeps,
-  and the $L = 48$ point lies visibly above the fit. The Wolff sweep-unit $\tau$ is almost flat for $L \ge 24$, so $z = 0.18 \pm 0.07$ cannot distinguish a small power from a logarithm.
-- Windowed $\tau_{\mathrm{int}}$ has relative error $\sqrt{(4W+2)/n} \approx \sqrt{26\,\tau/n}$, so even $n \approx 500\,\tau$ gives only ~20 %, and the Metropolis points at large $L$ are the expensive ones.
+- **Critical slowing down belongs to the dynamics, not to the physics.** Same distribution, same $T_c$, very different $z$.
+- **A measurement rule that depends on the state biases the average.** Measuring after "at least $N$ flipped spins" gave
+  $\langle e \rangle = -1.237$ instead of $-1.017$ ($L=4$, $T=3$). The enumeration test caught it; the fix is a fixed number of clusters per measurement.
+- **Fit choices matter more than the error bars.** Widening the $U_4$ window to $[2.15, 2.40]$ moves the (16, 32) crossing from 2.256 to 2.248,
+  several times its statistical error. Three sizes are too few to extrapolate, hence the quoted $\pm 0.01$.
+- **Small $L$ limits the exponents.** The Wolff $\tau$ is almost flat for $L \ge 24$, so $z = 0.18 \pm 0.07$ cannot distinguish a small power from a logarithm.
 
 ## References
 
 1. M. P. Nightingale and H. W. J. Blöte, Phys. Rev. Lett. **76**, 4548 (1996): dynamic exponent $z = 2.1665(12)$ of single-spin-flip dynamics.
 2. G. Kamieniarz and H. W. J. Blöte, J. Phys. A **26**, 201 (1993): universal ratio of magnetization moments, $U^* = 0.61069\ldots$.
-
-## Possible extensions
-
-Finite-size-scaling collapse of $\chi$ and $\langle|m|\rangle$ for $\beta/\nu = 1/8$, $\gamma/\nu = 7/4$ · histogram reweighting · Swendsen-Wang and a compiled Wolff · 3D Ising.

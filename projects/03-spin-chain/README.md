@@ -18,7 +18,7 @@ dynamical exponent $z = 1$. Two finite-size consequences used below:
 - **Gap.** $\Delta(L) = E_1 - E_0 \to 2\pi v\, x / L$ at criticality, so $L\,\Delta(L)$ is $L$-independent at $h_c$ (curves for
   different $L$ cross). The lowest excitation in the PBC chain is the spin operator $\sigma$ ($x = 1/8$), and the velocity is
   $v = 2J$, so $L\,\Delta \to \pi/2$.
-- **Entanglement.** For a block of $\ell$ sites in a periodic chain of length $L$ (Calabrese–Cardy),
+- **Entanglement.** For a block of $\ell$ sites in a periodic chain of length $L$ (Calabrese–Cardy [2]),
   $S(\ell) = \tfrac{c}{3}\ln\!\big[\tfrac{L}{\pi}\sin\tfrac{\pi\ell}{L}\big] + \text{const}$. Away from criticality $S$ saturates (area law).
 
 **Exact diagonalization.** Basis state $s = \sum_i b_i 2^i$ with $\sigma^z_i = 1 - 2b_i$. $\sigma^z\sigma^z$ is diagonal
@@ -28,7 +28,7 @@ with vectorised bit operations. The lowest eigenpairs come from Lanczos (`eigsh`
 
 **Free-fermion reference.** A Jordan–Wigner transformation with $\sigma^x_i = 1 - 2c_i^\dagger c_i$ gives
 $H = \sum_{ij} c^\dagger_i A_{ij} c_j + \tfrac12 (c^\dagger_i B_{ij} c^\dagger_j + \text{h.c.}) - hL$ with $A$ symmetric,
-$B$ antisymmetric. The Lieb–Schultz–Mattis result is $E_0 = -\tfrac12 \sum_k \varepsilon_k$, where $\varepsilon_k$ are the
+$B$ antisymmetric. The Lieb–Schultz–Mattis result [1] is $E_0 = -\tfrac12 \sum_k \varepsilon_k$, where $\varepsilon_k$ are the
 singular values of $A - B$ (for OBC, $A - B = 2h\,\mathbb 1 - 2J\,\mathbb{S}$ with $\mathbb S$ the lower shift matrix). For PBC and even $L$ the ground state
 lies in the even-parity (antiperiodic) sector:
 
@@ -51,6 +51,7 @@ Code: [`tfim.py`](tfim.py).
 | Entropy: product state ($J = 0$) → 0; Bell pair → $\ln 2$; $S(\ell) = S(L-\ell)$ | ✓ |
 | Hellmann–Feynman: $\langle\sigma^x\rangle = -\partial_h (E_0/L)$, $L = 8$, $h = 0.8$, finite difference | agrees to ≈2e-9 (PBC and OBC) |
 | $E_0 = -L(J\langle\sigma^z\sigma^z\rangle + h\langle\sigma^x\rangle)$ from the ground state (PBC, $L = 8$) | agrees to 1e-10 |
+| Gap vs the exact free-fermion gap (lowest odd-parity state), $L = 8, 12$, $h = 0.5, 1, 1.4$ | agrees to 1e-9 |
 | Gap limits: $J = 0 \Rightarrow \Delta = 2h$; $h = 0$ (PBC) $\Rightarrow \Delta = 0$; $L\,\Delta(h = 1, L = 10) = 1.574$ vs $\pi/2 = 1.571$ | ✓ |
 
 ## Results
@@ -78,18 +79,13 @@ $0.178$ for all $\ell \ge 5$, independent of block size (area law). So the centr
 
 ## Lessons
 
-- Finite-size scaling does the work: no single $L$ shows a transition, but the *crossing* of $L\,\Delta(L)$ does, and it
-  lands within $10^{-3}$ of $h_c$ already at $L = 8$–12.
-- In PBC the "gap" below $h_c$ is not a gap in the usual sense: the two lowest states are the ferromagnetic parity pair. Keeping this
-  (rather than taking $E_2 - E_0$) is what makes $L\,\Delta$ vanish for $h < J$ and the crossing well defined.
-- The quantity of interest at $h < J$ is a tiny difference between two near-degenerate eigenvalues, so Lanczos accuracy matters. I use the `eigsh` default
-  tolerance (machine precision) and a fixed start vector (deterministic). A looser `tol=1e-10` was faster (e.g. 9.5 s vs 15.2 s at $h = 1$, $L = 20$) but changed the
-  gap by up to 1e-12 (at $h = 0.5$, $\Delta = 2.149\times10^{-7}$, a 5e-6 relative change), so I kept the default. I did not use translation or parity symmetries, which would make larger $L$ cheaper; $L = 20$ at 10–15 s per point is
-  the practical limit of this simple version.
-- The fitted $c = 0.501$ depends a little on the fit window ($\ell_{\min} = 1, 2, 3$: 0.506, 0.501, 0.501), so the 0.3 % agreement is partly luck; a quoted uncertainty of
-  ~1 % is more honest. Free-fermion correlation-matrix methods would reach $L \sim 10^3$ and show the approach to $c = 1/2$ properly, but I did not implement that.
-- The free-fermion solution is the real test of the ED code: a wrong sign or bond count gives errors of order 1, not 1e-14.
+- **Finite-size scaling does the work.** No single $L$ shows a transition, but the crossing of $L\,\Delta(L)$ does, within $10^{-3}$ of $h_c$ already at $L = 8$–12.
+- **Below $h_c$ the periodic "gap" is the splitting of the ferromagnetic parity pair.** Keeping it, rather than taking $E_2 - E_0$, is
+  what makes the crossing well defined. It is a tiny difference of large numbers, so Lanczos runs at full precision.
+- **The fit window sets the error on $c$.** $\ell_{\min} = 1, 2, 3$ gives 0.506, 0.501, 0.501, so I quote $0.50 \pm 0.01$, not the lucky third digit.
+- **An exact solution is the strongest test.** A wrong sign or bond count gives errors of order 1, not $10^{-14}$.
 
-## Possible extensions
+## References
 
-Free-fermion entanglement at large $L$ · translation/parity symmetry blocks to reach $L \sim 28$ · critical exponents $\nu$, $\beta$ by data collapse · quench dynamics (Kibble–Zurek).
+1. E. Lieb, T. Schultz and D. Mattis, Ann. Phys. **16**, 407 (1961), [doi](https://doi.org/10.1016/0003-4916(61)90115-4)
+2. P. Calabrese and J. Cardy, J. Stat. Mech. P06002 (2004), [doi](https://doi.org/10.1088/1742-5468/2004/06/P06002)
